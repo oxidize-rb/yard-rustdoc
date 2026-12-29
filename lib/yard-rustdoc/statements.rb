@@ -11,7 +11,7 @@ module YARD::Parser::Rustdoc
 
       def docstring
         @docstring ||= rust_docstring
-          .gsub(/^\s*@yard\s*\n/m, "") # remove @yard line
+          .gsub(/^\s*@yard\s*(?:\n|\z)/m, "") # remove @yard line
       end
 
       def source
@@ -75,7 +75,7 @@ module YARD::Parser::Rustdoc
         @rustdoc["attrs"].each do |attr|
           attr = attr["other"] if attr.is_a?(Hash) # JSON rustdoc FORMAT_VERSION v54
 
-          next unless attr.include?("magnus")
+          next unless attr&.include?("magnus")
 
           # Extract class name from magnus attrs that define classes such as:
           #   - #[magnus::wrap(class = "ClassName")]
@@ -153,6 +153,14 @@ module YARD::Parser::Rustdoc
         parser = YARD::Rustdoc::DefParser.new(def_tag.text)
         @name = parser.name
         @parameters = parser.parameters || []
+      end
+    end
+
+    # A free function bound with define_singleton_method can receive rb_self
+    # even though it is a singleton method.
+    class SingletonMethod < Method
+      def scope
+        :class
       end
     end
   end

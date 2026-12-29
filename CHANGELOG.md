@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Document free functions exposed by `define_singleton_method` on a tagged
+  Rust module or crate root.
+
 ## v0.4.2
 - Adjust Rustdoc's json parsing for format v56.
 
