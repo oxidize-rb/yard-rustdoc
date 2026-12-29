@@ -2,7 +2,7 @@
 
 module YARD::Parser::Rustdoc
   class Parser < YARD::Parser::Base
-    TOP_LEVEL_KINDS = ["struct", "enum"].freeze
+    TOP_LEVEL_KINDS = ["struct", "enum", "module"].freeze
 
     # This default constructor does nothing. The subclass is responsible for
     # storing the source contents and filename if they are required.
@@ -22,8 +22,7 @@ module YARD::Parser::Rustdoc
       "<#{self.class.name} @filename=#{@filename.inspect}>"
     end
 
-    # Finds Rust Struct for the current crate marked with @yard and extract all
-    # the marked methods.
+    # Find tagged structs, enums and modules in this crate and their methods.
     # @return [Base] this method should return itself
     def parse
       @entries = []
@@ -38,17 +37,24 @@ module YARD::Parser::Rustdoc
 
         next unless TOP_LEVEL_KINDS.include?(kind)
 
-        methods = inner
-          .fetch("impls")
-          .flat_map do |impl_id|
+        if kind == "module"
+          # A module (including the crate root) lists free functions alongside
+          # other items. Only its direct functions belong to this namespace.
+          item_ids = inner.fetch("items")
+          method_class = Statements::SingletonMethod
+        else
+          item_ids = inner.fetch("impls").flat_map do |impl_id|
             @rustdoc_json.dig(impl_id.to_s, "inner", "impl", "items")
           end
-          .filter_map do |method_id|
-            method_entry = @rustdoc_json.fetch(method_id.to_s)
-            next unless relevant_entry?(method_entry)
+          method_class = Statements::Method
+        end
 
-            Statements::Method.new(method_entry)
-          end
+        methods = item_ids.filter_map do |item_id|
+          item = @rustdoc_json[item_id.to_s]
+          next unless item&.dig("inner", "function") && relevant_entry?(item)
+
+          method_class.new(item)
+        end
 
         @entries << Statements::Struct.new(entry, methods)
       end

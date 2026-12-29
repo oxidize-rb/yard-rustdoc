@@ -1,8 +1,8 @@
 # YARD::Rustdoc
 
-YARD plugin for documenting Magnus-based Rust gems. Supports writing class
-documentation on Struct and Enums, and method documentation on Struct and Enum
-methods.
+YARD plugin for documenting Magnus-based Rust gems. Write Ruby class and
+module documentation on Rust structs, enums and modules, and document methods
+on their implementations or free functions.
 
 ## Installation
 
@@ -106,6 +106,45 @@ impl Bar {
     fn secret {}
 }
 ```
+
+#### Singleton methods without a wrapped struct
+
+If you bind free functions with `define_singleton_method`, put the Ruby
+namespace's documentation on the Rust module that contains the functions.
+Use `//!` at the top of `lib.rs` for functions in the crate root.
+
+This example documents the module `Converter` and `Converter.uppercase`.
+
+```rust
+//! @yard
+//! Text conversion helpers.
+//! @module
+//! @rename Converter
+
+use magnus::{function, prelude::*, Error, Ruby};
+
+/// @yard
+/// Convert text to uppercase.
+/// @def uppercase(text)
+/// @param text [String]
+/// @return [String]
+fn to_upper(text: String) -> String {
+    text.to_uppercase()
+}
+
+#[magnus::init]
+fn init(ruby: &Ruby) -> Result<(), Error> {
+    let converter = ruby.define_module("Converter")?;
+    converter.define_singleton_method("uppercase", function!(to_upper, 1))?;
+    Ok(())
+}
+```
+
+Rustdoc JSON omits the body of `init`. Use `@rename` for the full Ruby constant
+path and `@def` if the Ruby method has a different name or needs parameters.
+Only direct functions tagged with `@yard` become singleton methods. To document
+a class created with `define_class`, omit `@module` and put `@yard` and
+`@rename Converter::Parser`, for example, on the corresponding Rust `mod`.
 
 #### Tips
 
